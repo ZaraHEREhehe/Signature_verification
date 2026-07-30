@@ -1,0 +1,7 @@
+raw/
+grouped/
+signatures/
+manifest.csv
+*.jpg
+*.jpeg
+*.png
