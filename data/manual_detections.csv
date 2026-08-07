@@ -1,0 +1,9 @@
+crop_id,crop_path,card_id,crop_index,bbox_x1,bbox_y1,bbox_x2,bbox_y2,pad_x,pad_y,card_width,card_height,width,height,aspect,detector_conf,max_iou_other,checksum,crop_version
+c_34d9aa390bee_m00,data/crops/c_34d9aa390bee_m00.png,c_34d9aa390bee,0,8.0,114.0,470.0,216.0,28,6,1120,299,498,114,4.368,1.0,0.0,8cd78b52cccf460e9559401e9896435d,crop-v2.0-manual
+c_34d9aa390bee_m01,data/crops/c_34d9aa390bee_m01.png,c_34d9aa390bee,1,495.0,114.0,950.0,216.0,27,6,1120,299,509,114,4.465,1.0,0.0,c9dff32f1d4350d792b35708f40ab674,crop-v2.0-manual
+c_5cd02b6f3aac_m00,data/crops/c_5cd02b6f3aac_m00.png,c_5cd02b6f3aac,0,158.0,62.0,385.0,138.0,14,5,1245,485,255,86,2.965,1.0,0.0,c37ef710f9c15ac69f739286f243608c,crop-v2.0-manual
+c_962372e94ec1_m00,data/crops/c_962372e94ec1_m00.png,c_962372e94ec1,0,385.0,605.0,658.0,745.0,16,8,1496,1821,305,156,1.955,1.0,0.0,e25f5a49de7893e08388e33177eba74a,crop-v2.0-manual
+c_a7c2e2600ce1_m00,data/crops/c_a7c2e2600ce1_m00.png,c_a7c2e2600ce1,0,86.0,403.0,422.0,642.0,20,14,1552,2200,376,267,1.408,1.0,0.0,b2a5b8b94356702e032b2288bcde882f,crop-v2.0-manual
+c_a7c2e2600ce1_m01,data/crops/c_a7c2e2600ce1_m01.png,c_a7c2e2600ce1,1,509.0,400.0,880.0,612.0,22,13,1552,2200,415,238,1.744,1.0,0.0,55b4b6af0e1d89be37545e39043008ee,crop-v2.0-manual
+c_b4aa38e7e802_m00,data/crops/c_b4aa38e7e802_m00.png,c_b4aa38e7e802,0,644.0,859.0,1135.0,995.0,29,8,2552,3508,549,152,3.612,1.0,0.0,a658075eebbc0995bfc3c455f1a144fb,crop-v2.0-manual
+c_b4aa38e7e802_m01,data/crops/c_b4aa38e7e802_m01.png,c_b4aa38e7e802,1,1600.0,873.0,2057.0,965.0,27,6,2552,3508,511,104,4.913,1.0,0.0,de581f3635b0e00647443707672ecca4,crop-v2.0-manual

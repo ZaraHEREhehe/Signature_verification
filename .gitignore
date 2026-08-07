@@ -1,8 +1,34 @@
 raw/
 grouped/
 signatures/
-manifest.csv
+Hand-Signature-Extraction/
+
 *.jpg
 *.jpeg
 *.png
-Hand-Signature-Extraction/
+*.zip
+
+# Model checkpoints
+*.pth
+
+# Python
+__pycache__/
+*.py[cod]
+
+# PyCharm
+.idea/
+
+# Stage B0/B1 outputs
+secret/
+data/crops/
+
+# Review sheets contain PII
+data/review_sheets/
+cropped_signatures/
+SS_Card_Sample_Data/
+SS Card Sample Data/
+
+# Manifests carry no PII (card_id is a keyed hash)
+!data/detections.csv
+!data/cards.csv
+!data/manifest.csv

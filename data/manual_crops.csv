@@ -1,0 +1,9 @@
+card_id,new_index,bbox_x1,bbox_y1,bbox_x2,bbox_y2,note
+c_34d9aa390bee,0,8,114,470,216,"left panel specimen - c01 clipped the tail of Mahmood"
+c_34d9aa390bee,1,495,114,950,216,"right panel specimen - c02+c03 were two halves of one signature"
+c_5cd02b6f3aac,0,158,62,385,138,"card 10 - row-1 Faheem Haider signature was never detected"
+c_962372e94ec1,0,385,605,658,745,"card 17 - row-3 left Himayat Ullah signature was never detected"
+c_a7c2e2600ce1,0,86,403,422,642,"card 19 - left specimen; c00+c01 were overlapping partials"
+c_a7c2e2600ce1,1,509,400,880,612,"card 19 - right specimen; c02 clipped the leading loop"
+c_b4aa38e7e802,0,644,859,1135,995,"card 20 - left specimen; c00 clipped the trailing flourish"
+c_b4aa38e7e802,1,1600,873,2057,965,"card 20 - right specimen; c01 clipped the leading M."
