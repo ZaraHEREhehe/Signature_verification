@@ -9,14 +9,16 @@ Inputs
     data/detections.csv          from run_inference.py            (machine)
     data/cards.csv               from run_inference.py            (machine)
     data/signatory_labels.csv    joint-account labels, optional   (human, B2)
+    data/qc.csv                  quality verdicts, optional       (machine, B3)
+    data/splits.csv              train/val/cal/test, optional     (machine, B5)
 
 Outputs
     data/manifest.csv                one row per crop, full field list
     data/joint_account_review.csv    pre-filled template for B2, only cards needing review
 
-Columns filled by later stages are created here but left blank:
-    qc_status/qc_reason/ink_coverage/stamp_fraction -> B3
-    split                                           -> B5
+Columns filled by later stages are created here but left blank until that stage has run:
+    qc_status/qc_reason/ink_coverage/red_fraction/border_margin -> B3, compute_qc.py
+    split                                                       -> B5, make_splits.py
 
 Run:  python build_manifest.py
       python build_manifest.py --skip-checksum      (faster; skips file integrity check)
@@ -37,6 +39,7 @@ MANUAL_DETECTIONS_CSV = DATA_DIR / "manual_detections.csv"
 CARDS_CSV = DATA_DIR / "cards.csv"
 LABELS_CSV = DATA_DIR / "signatory_labels.csv"
 QC_CSV = DATA_DIR / "qc.csv"
+SPLITS_CSV = DATA_DIR / "splits.csv"
 MANIFEST_CSV = DATA_DIR / "manifest.csv"
 REVIEW_CSV = DATA_DIR / "joint_account_review.csv"
 
@@ -218,6 +221,7 @@ def main():
     cards = read_csv(CARDS_CSV)
     labels = load_labels()
     qc = {r["crop_id"]: r for r in read_csv(QC_CSV)} if QC_CSV.exists() else {}
+    splits = {r["card_id"]: r["split"] for r in read_csv(SPLITS_CSV)} if SPLITS_CSV.exists() else {}
 
     print(f"detections.csv : {len(detections) - len(manual)} rows")
     if manual:
@@ -225,6 +229,8 @@ def main():
     print(f"cards.csv      : {len(cards)} rows")
     print(f"labels         : {len(labels)} crops labelled"
           f"{'' if labels else ' (none yet - B2 not done)'}")
+    print(f"splits         : {len(splits)} cards assigned"
+          f"{'' if splits else ' (none yet - B5 not done)'}")
 
     card_by_id = {c["card_id"]: c for c in cards}
     if len(card_by_id) != len(cards):
@@ -328,7 +334,7 @@ def main():
             "card_id": card_id,
             "signatory_id": signatory_id,
             "label_source": label_source,
-            "split": "",
+            "split": splits.get(card_id, ""),
             "qc_status": qc_status,
             "qc_reason": qc_reason,
             "width": row["width"],
@@ -441,6 +447,19 @@ def main():
         print(f"  TRAINABLE writers (>=2 OK crops): {trainable}")
     else:
         print("\nquality gate (B3): not run yet - python compute_qc.py")
+
+    if splits:
+        card_of_signatory = {r["signatory_id"]: r["card_id"] for r in manifest if r["signatory_id"]}
+        split_trainable = Counter()
+        for sid, n in ok_per_signatory.items():
+            if n >= 2:
+                split_trainable[splits.get(card_of_signatory[sid], "")] += 1
+        print("\nsplit (B5):")
+        for s in ("train", "val", "calibration", "test"):
+            if split_trainable[s]:
+                print(f"  {s:<12}: {split_trainable[s]:5d} trainable writers")
+    else:
+        print("\nsplit (B5): not run yet - python make_splits.py")
 
     # Count ACTIVE crops - a card whose extra crops were dropped is a normal card now.
     active_hist = Counter(len(active_by_card.get(c["card_id"], [])) for c in cards)
