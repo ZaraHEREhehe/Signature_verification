@@ -111,10 +111,22 @@ SS Card Sample Data/          the original scanned cards
    [ human edits ]            B2: data/signatory_labels.csv   who signed what
                               B2: data/manual_crops.csv       boxes to re-cut by hand
         |
+   make_splits.py             B5: assign train/val/calibration/test, by card
+        +--> data/splits.csv
+        |
         v
    build_manifest.py          B1: combine everything + check it
         +--> data/manifest.csv           THE master file
+        |
+        v
+   preprocess_signatures.py   B4: clean every OK crop the same way
+        +--> data/clean/*.png            model-ready images
+        +--> data/preprocess.csv         what was done to each one
 ```
+
+> `compute_qc.py` and `make_splits.py` both read `data/manifest.csv` to know which crops and
+> cards exist, so `build_manifest.py` has to have run at least once before them - and needs a
+> second run afterward to fold their results back in. It is always safe to re-run.
 
 ---
 
@@ -289,7 +301,9 @@ that gate wrongly rejects good images unless you keep the bad ones.
 
 ---
 
-## 8. Stage B4 — Clean every crop the same way  **NOT STARTED**
+## 8. Stage B4 — Clean every crop the same way  **DONE**
+
+`sigproc.py` (the `preprocess()` function) + `preprocess_signatures.py`
 
 This is the most important code in the project, for one reason:
 
@@ -322,9 +336,53 @@ So it lives in one file (`sigproc.py`, already started for B3) that every other 
 **Never mirror or flip images.** Handwriting has a fixed direction; a mirrored signature is not
 a valid example of anything.
 
+### What deskewing actually took
+
+Step 4 sounds simple and was not. Two approaches were tried and measurably failed before the
+one described above:
+
+1. **PCA on the ink pixels** (find the ink cloud's main axis, rotate it level). On a random
+   sample of 200 `OK` crops, its raw angle exceeded 45° for 22 of them - not real handwriting
+   slant, just the axis locking onto a loop or flourish instead of the true baseline, especially
+   on crops close to square. Clipping those to ±20° didn't fix it, it just hid a wrong answer
+   inside the allowed range.
+2. **Naive projection-profile search** (try every angle, keep the one that packs ink into the
+   tightest horizontal bands - the standard OCR deskew trick) fixed most of that, but its
+   histogram used a bin *count* proportional to the rotated image's span. That made the score
+   mechanically larger for any rotation that merely shrank the vertical extent - a geometry
+   artefact, not evidence of a better angle - and it was caught by testing on a crop that read
+   "VOID": already perfectly level, and the code kept rotating it to -20° anyway, every time,
+   never +20°. That one-sided pattern is the signature of a mechanical bias, not real signal.
+
+**What actually worked:** the same projection-profile search, but with a *fixed* bin count (so
+shrinking span no longer inflates the score by itself), a minimum-improvement margin over doing
+nothing, and a check that a result sitting at the ±20° wall is a genuine local peak and not a
+trend still climbing past the limit - in which case the crop is left alone rather than forced
+into a capped guess. Re-tested on 200 `OK` crops: 74% correctly get zero rotation, only 3% hit
+the cap (down from 14% with the naive version), and the "VOID" crop now correctly returns 0°.
+
+### Result
+
+Ran on all 1,876 `OK` crops (~25s, zero failures):
+
+| | |
+|---|---|
+| Zero rotation | 74.4% |
+| Rotation capped at ±20° | 3.2% (checked, genuine local peaks) |
+| Line-removal guard tripped | 39.9% |
+
+That last number looks high against the "some signatures" framing in step 2 above, but it
+checked out visually: this card layout almost universally prints a ruled line directly under the
+signature field, right where a signature's own underline sits, so the guard - correctly -
+declines to risk deleting real ink on close to 4 in 10 crops. Worth remembering for §10's
+augmentation plan, where fake overlaid lines are already planned at a 10% rate; on this data the
+real thing is roughly 4x more common than that.
+
 ---
 
-## 9. Stage B5 — Split into training and testing groups  **NOT STARTED**
+## 9. Stage B5 — Split into training and testing groups  **DONE**
+
+`make_splits.py`
 
 **The rule that must not be broken: split by card, never by individual image.**
 
@@ -346,11 +404,33 @@ The separate calibration group is not optional. Setting thresholds on the valida
 then reporting on it gives flattering thresholds; setting them on the test data destroys the test.
 
 Assign groups by hashing the card ID, so adding cards later doesn't reshuffle existing ones.
+Implemented as a SHA-256 hash of `card_id` (versioned - see `SPLIT_VERSION` in `make_splits.py`,
+bumped only to deliberately reshuffle everything), so re-running the script is a no-op.
 
 > **A statistics problem to plan for now.** An 18% test group gives roughly 155 genuine pairs.
 > Each wrong rejection moves the false-reject rate by 0.6%, which is far too coarse to claim
 > "under 1%." Fix: run 5-fold cross-validation across the non-training groups for the final
 > report, giving ~870 pairs in total. Otherwise the acceptance test in §12 is measuring noise.
+
+### Result
+
+Split 1,087 cards (61.5% / 12.2% / 9.3% / 17.0% vs the 60/12/10/18% targets - close, the
+remaining gap is ordinary hash-sampling variance at this card count). Of the 870 trainable
+writers:
+
+| Group | Trainable writers |
+|---|---|
+| Train | 526 |
+| Validation | 107 |
+| Calibration | 82 |
+| Test | 155 |
+
+The test group landed on **exactly** the ~155 pairs estimated above before the split was ever
+run - a good sign the arithmetic in this plan matches reality, not just the target percentages.
+
+Verified directly against `manifest.csv`: zero cards have crops split across two different
+groups, and every crop that has a card got a split assigned - the invariant the whole stage
+exists to guarantee.
 
 ---
 
@@ -532,9 +612,9 @@ GET  /v1/health   -> model loaded, database reachable, versions
 | B1 | Master file + checks | **DONE** — all files verified |
 | B2 | Who signed what | **DONE** — 25 cards reviewed, 8 re-cut, 30 retired |
 | B3 | Quality gate | **DONE** — 1,876 OK, 214 quarantined, **870 trainable people** |
-| B4 | Clean every crop | Not started — most important remaining code |
-| B5 | Train/test split | Not started |
-| C | Train the model | Not started |
+| B4 | Clean every crop | **DONE** — 74% zero rotation, 3% capped, 40% line-guard tripped |
+| B5 | Train/test split | **DONE** — 526 / 107 / 82 / 155 trainable writers (train/val/cal/test) |
+| C | Train the model | Not started — starting next |
 | D | Scores and thresholds | Not started |
 | — | Evaluation | Not started |
 | — | Service | Not started |
@@ -543,14 +623,18 @@ GET  /v1/health   -> model loaded, database reachable, versions
 ### Commands
 
 ```
-python run_inference.py       # B0  re-cut everything (slow, rarely needed)
-python make_manual_crops.py   # B2  cut hand-specified boxes
-python make_review_sheets.py  # B2  make card images for human review
-python compute_qc.py          # B3  measure quality
-python build_manifest.py      # B1  rebuild and verify the master file
+python run_inference.py          # B0  re-cut everything (slow, rarely needed)
+python make_manual_crops.py      # B2  cut hand-specified boxes
+python make_review_sheets.py     # B2  make card images for human review
+python compute_qc.py             # B3  measure quality        (--report for distributions)
+python make_splits.py            # B5  assign train/val/calibration/test, by card
+python build_manifest.py         # B1  rebuild and verify the master file
+python preprocess_signatures.py  # B4  clean every OK crop    (--report for stats, --sample N)
 ```
 
-`build_manifest.py` is safe to run any time and re-checks everything.
+`build_manifest.py` is safe to run any time and re-checks everything. Run it again after B2, B3
+or B5 produce new input files, so their results get folded into `manifest.csv` - `qc.csv` and
+`splits.csv` only take effect once `build_manifest.py` has read them in.
 
 ---
 
@@ -571,5 +655,7 @@ python build_manifest.py      # B1  rebuild and verify the master file
 | Quarantine if ink under 1.5% | Under 4% | 1.5% caught zero crops; real minimum is 1.9% |
 | Quarantine if ink touches border | Measure after removing lines and pen marks | Without cleanup, 75% of crops looked clipped |
 | Stamp removal by colour | Red only; blue/purple stamps declared unsolved | Measured: purple stamps share blue ink's colour range |
+| Deskew via PCA on ink pixels | Deskew via fixed-bin projection-profile search, capped ±20° | PCA's raw angle exceeded 45° on 22 of 200 sampled crops - loops and flourishes, not real slant |
+| (mid-build) span-scaled histogram bins | Fixed bin count + minimum-improvement margin + boundary check | Span-scaled bins mechanically favoured more rotation regardless of correctness - caught by a level "VOID" crop being rotated to -20° every time |
 | Report one error rate | Two, plus confidence intervals | Random-signature error understates forgery risk ~4× |
 | Auto-decide from day one | Triage first; auto-decisions after 3 months shadow | The data cannot support it yet |
