@@ -9,7 +9,7 @@ Hand-Signature-Extraction/
 *.zip
 
 # Model checkpoints
-*.pth
+#*.pth
 
 # Python
 __pycache__/
